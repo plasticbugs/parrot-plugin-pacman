@@ -1,6 +1,6 @@
 # pacman (PACMAN.CVP): Namco's 1980 Pac-Man arcade game (Midway's set) on
 # the ColecoVision. The cart runs the arcade board (a Z80 and the Namco WSG:
-# src/pacman/pm.c, from MAME 0.288) from the user's ROMs on the card (/PACMAN), and
+# src/pacman/pm.c, from MAME 0.288) from the user's ROMs on the card (NEEDS /ARCADE/pacman.zip), and
 # pmcv sends the picture and the sound to the console as the Game Boy
 # kernel's lists. RESET goes back to the menu.
 #
@@ -61,5 +61,5 @@ cvsd_use(pacman)
 cvpad_use(pacman)                           # USB game pads: the port is a host
 pico_enable_stdio_usb(pacman 0)
 pico_enable_stdio_uart(pacman 0)
-cvcart_plugin(pacman ID parrotcart.pacman NAME "Pac-Man" VERSION 0.1.11 BY "Parrot Cart"
-              HOME /PACMAN USES usb-host ICON src/pacman/pacman_icon.txt FILE PACMAN.CVP README CART-README.md)
+cvcart_plugin(pacman ID parrotcart.pacman NAME "Pac-Man" VERSION 0.1.12 BY "Parrot Cart"
+              NEEDS /ARCADE/pacman.zip USES usb-host ICON src/pacman/pacman_icon.txt FILE PACMAN.CVP README CART-README.md)
