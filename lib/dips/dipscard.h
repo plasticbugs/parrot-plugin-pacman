@@ -11,9 +11,11 @@
 // the first time the page changes something, so a card whose user never
 // opens the page gets no file.
 //
-// Making a file takes fsro's fs_create(), about 7.7 KB of code, which a
-// plugin that keeps no save of its own doesn't otherwise have. A plugin
-// short of RAM builds with DIPS_NO_CREATE: from firmware 1.14 the menu
+// Making a file takes fsro's fs_create() and the writing it brings, code
+// and buffers (.bss): 14 to 20 KB of the plugin's RAM in the plugins
+// measured, which a plugin that keeps no save of its own doesn't otherwise
+// have (build once without DIPS_NO_CREATE and compare the "bytes free"
+// lines to know). A plugin short of RAM builds with DIPS_NO_CREATE: from firmware 1.14 the menu
 // makes the file (16 zero bytes) before the plugin starts, for a plugin
 // with `USES dips` in its cvcart_plugin(), and dips_save() writes into it.
 // Under an older menu the page still works until the cart is switched off,

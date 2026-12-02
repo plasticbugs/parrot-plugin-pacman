@@ -28,7 +28,7 @@
 #                - a card with no pacman.dip, the page left shut: 3 lives
 #                  and no file made
 #                - no pacman.dip and lives set to 5 on the page: the page
-#                  says NOT SAVED: NEEDS FIRMWARE 1.14, the game has 5
+#                  says NOT SAVED: GET FIRMWARE 1.14, the game has 5
 #                  lives, and no file is made
 # The lives are counted in the snaps (test/lives.py). Every picture is in
 # $TMPDIR/parrotcart-test/<test>/*.png.

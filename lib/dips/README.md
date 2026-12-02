@@ -4,8 +4,9 @@ An arcade board's DIP switches on a settings page of the plugin's own,
 and kept on the card. Keypad 3 (or a USB pad's Home button) opens the
 page in any arcade plugin that has it. The game stops, the screen shows
 the switches by MAME's names, the stick picks one and changes it, and
-fire or 3 goes back to the game. Keypad 0 puts back the factory's
-settings.
+fire or 3 goes back to the game. The page closes when the button is let
+go, so the game doesn't see the press (no jump or shot as it comes
+back). Keypad 0 puts back the factory's settings.
 
 The page is drawn in the cart's 8x8 font, never from the game's own test
 screens, which are often too small to read once the picture is scaled to
@@ -35,19 +36,23 @@ demo sounds, coin A) and leaves out the ones the plugin decides or a
 player shouldn't touch: Cabinet, Service Mode, Freeze, Flip Screen, Rack
 Test and other cheats, Unused and Unknown, MAME's video settings, and
 Coin B (the cart's coin keys are coin 1's). Those bits stay as the plugin
-sets them. `--hide` and `--show` change the choice. The game's own
-switches come first, the coins' last.
+sets them. A kept switch's cheat settings are left out as well (Time
+Pilot's Lives "255 (Cheat)"), but for the factory's. `--hide` and
+`--show` change the choice. The game's own switches come first, the
+coins' last.
 
 Each setting keeps MAME's value and label, and MAME's conditions: Dig
 Dug's Bonus Life reads differently with 5 lives, and the page follows.
-Names are up to 11 characters and labels up to 17, in the font's
-characters. The tool shortens long ones a step at a time ("Coins" COIN,
+Names are up to 11 characters, labels up to 17 and the title up to 20,
+in the font's characters, so the page stays in columns 1-30. The tool shortens long ones a step at a time ("Coins" COIN,
 "Credits" CRED, "Every 70K" +70K), and stops with a list of what still
 doesn't fit, for `--name "Allow Continue=CONTINUE"` or `--label`.
 
 The set must be the plugin's first `NEEDS` file's name (`digdug` for
-`/ARCADE/digdug.zip`): the menu makes the file by that name. Run in the
-plugin's folder, the tool checks it against `CMakeLists.txt`.
+`/ARCADE/digdug.zip`), or a clone of that set (`mariof` for
+`/ARCADE/mario.zip`): the menu makes the file by that name, and the
+table's set is that name (`mario`). Run in the plugin's folder, the tool
+checks it against `CMakeLists.txt`.
 
 The values are MAME's port values, as the game reads its port. A plugin
 that holds its switches as MAME's defaults (`dd_dswa = 0x99`) takes the
@@ -67,13 +72,20 @@ with its strings, the plugin's own part the rest, its state 20 bytes.
 
 `USES dips` sets the plugin file's flag 16 (`CVP_F_DIPS`). From firmware 1.14 the
 menu then makes `<set>.dip` (16 zero bytes) beside the set before the
-plugin starts, if it isn't there. A plugin short of RAM builds
-`dipscard.c` with `DIPS_NO_CREATE` and leaves out the 7.7 KB of fsro's
-`fs_create()` that making a file takes; it then writes only into the
-file the menu made. Under an older menu the page still works until the
-cart is switched off, and says so on the page ("NOT SAVED: NEEDS
-FIRMWARE 1.14"). A plugin that keeps a save of its own (`<set>.nv`) has
-`fs_create()` already and makes the file itself.
+plugin starts, if it isn't there. Making the file takes fsro's
+`fs_create()` and the writing it brings, code and buffers: 14 to 20 KB of
+the plugin's RAM in the plugins measured (build once without
+`DIPS_NO_CREATE` and compare the "bytes free" lines to know). A plugin
+short of RAM builds `dipscard.c` with `DIPS_NO_CREATE` and leaves that
+out; it then writes only into the file the menu made. Under an older menu
+the page still works until the cart is switched off, and says so on the
+page ("NOT SAVED: GET FIRMWARE 1.14"). A plugin that keeps a save of its
+own (`<set>.nv`) has `fs_create()` already and makes the file itself.
+
+`DIPS_NO_CREATE` goes in the plugin's CMakeLists.txt as
+`target_compile_definitions(mygame PRIVATE DIPS_NO_CREATE)`. The Mac
+builds (`test/host/build.sh` and the simulator) take it from there too, so
+the page's "not saved" path is the one tested.
 
 ```c
 #include "dips/dipsarc.h"               // (lib/arcade plugins; others draw with their own text function)
@@ -177,7 +189,7 @@ board starts. That's game by game; the table and the page are the same.
 
 `test.c` (`lib/test.sh`) checks the keys (`dips_keys()`, open on a press,
 not on a key held from the game, repeat, wrap, the factory's settings,
-closed with fire or the key), a MAME condition, the page's lines (32
+closed with fire or the key once they're let go), a MAME condition, the page's lines (32
 columns each, the cursor, the "starts again" and "not saved" lines), and
 the file (round trip, a bad check, another port count, a hidden bit kept
 from MAME's default). `lib/test.sh` also builds `dipscard.c` both ways and

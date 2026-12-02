@@ -14,12 +14,16 @@ the cart, or that the plugin decides (Cabinet, Service Mode, Freeze, Flip
 Screen, Rack Test, cheats, Unused and Unknown ones, MAME's video and
 monitor settings), and Coin B: the cart's coin keys are coin 1's, so the
 second slot's price changes nothing. Their bits stay as the plugin sets
-them.
+them. A kept switch's settings that MAME marks as a cheat (Time Pilot's
+Lives "255 (Cheat)") are left out too, unless --show names the switch or
+the setting is the factory's.
 
 The card's file is <set>.dip, named after the plugin's first NEEDS file
 (lib/dips/dipscard.h), which the menu makes by that name: the set must be
-that file's name. Run in the plugin's folder, the tool checks it against
-CMakeLists.txt's NEEDS (or --need /ARCADE/digdug.zip).
+that file's name, or a clone of the set of that name (mariof, whose ROMs
+are in mario.zip). Run in the plugin's folder, the tool checks it against
+CMakeLists.txt's NEEDS (or --need /ARCADE/digdug.zip). The table's set is
+the file's name (mario for mariof), so the file is the menu's either way.
 
 The game's own switches come first and the coins' after, in MAME's
 order. Names go to DIPS_NAME_MAX (11) characters and labels to DIPS_LABEL_MAX
@@ -46,10 +50,11 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
-NAME_MAX, LABEL_MAX, LINES_MAX, TITLE_MAX = 11, 17, 15, 21
+NAME_MAX, LABEL_MAX, LINES_MAX, TITLE_MAX = 11, 17, 15, 20
 HIDE = re.compile(r"^(cabinet|service( mode)?|freeze|demo freeze mode|flip screen|unused|unknown|rack test.*|"
                   r"video hardware|monitor|interlace mode|copyright|engineering mode|sound test|.*\(cheat\).*|"
-                  r".*\bcheat\b.*|infinite lives|unlimited .*|coin b)$", re.I)
+                  r".*\bcheat\b.*|infinite lives|unlimited .*|coin b|ld player)$", re.I)
+CHEAT = re.compile(r"\bcheat\b", re.I)
 FONT = set(chr(c) for c in range(32, 96)) - set('"$%;<=>@[\\]^')
 NAMES = {"ALLOW CONTINUE": "CONTINUE", "STARTING SHIELDS": "SHIELDS", "PHOTON TORPEDOES": "TORPEDOES",
          "DIFFICULTY OF EXTRA": "EXTRA", "BONUS CREDIT FOR DIAMOND": "DIAMOND", "JEDI-LETTER MODE": "JEDI LETTER",
@@ -87,16 +92,6 @@ def main():
     ap.add_argument("--need")
     a = ap.parse_args()
 
-    need = a.need
-    if not need and os.path.exists("CMakeLists.txt"):
-        m = re.search(r"\bNEEDS\s+\"?(/[^\s\")]+)", open("CMakeLists.txt", encoding="utf-8").read())
-        need = m.group(1) if m else None
-    if need:
-        stem = need.rsplit("/", 1)[-1].split(".")[0]
-        if stem.lower() != a.set.lower():
-            sys.exit("mkdips.py: the set is %s, but the plugin's first NEEDS file is %s: the menu makes %s.dip "
-                     "beside it, and the plugin reads that (give the set by that name, or --need)" % (a.set, need, stem))
-
     if a.xml:
         text = open(a.xml, encoding="utf-8").read()
     else:
@@ -106,6 +101,21 @@ def main():
     machine = next((m for m in root if m.get("name") == a.set), None)
     if machine is None:
         sys.exit("mkdips.py: MAME has no set %s" % a.set)
+
+    need = a.need
+    if not need and os.path.exists("CMakeLists.txt"):
+        m = re.search(r"\bNEEDS\s+\"?(/[^\s\")]+)", open("CMakeLists.txt", encoding="utf-8").read())
+        need = m.group(1) if m else None
+    fileset = a.set                     # the file's name: <fileset>.dip
+    if need:
+        stem = need.rsplit("/", 1)[-1].split(".")[0]
+        parent = machine.get("cloneof") or ""
+        if stem.lower() == parent.lower():
+            fileset = stem              # a clone in its parent's zip (mariof in mario.zip)
+        elif stem.lower() != a.set.lower():
+            sys.exit("mkdips.py: the set is %s, but the plugin's first NEEDS file is %s: the menu makes %s.dip "
+                     "beside it, and the plugin reads that (give the set by that name or a clone of it, or --need)" %
+                     (a.set, need, stem))
     names = dict(x.split("=", 1) for x in a.name)
     labels = dict(x.split("=", 1) for x in a.label)
     hide = {x.lower() for x in a.hide}
@@ -162,8 +172,11 @@ def main():
     title = font(a.title)
     if len(title) > TITLE_MAX:
         problems.append("title %r: %d characters, %d at most" % (title, len(title), TITLE_MAX))
-    sws, opts = [], []
+    sws, opts, cheats = [], [], []
     for tag, mask, name, vals, _ in kept:
+        if name.lower() not in show:       # a cheat's settings out, but for the factory's
+            cheats += ["%s: %s" % (name, l) for _, l, dflt, _ in vals if CHEAT.search(l) and not dflt]
+            vals = [x for x in vals if not CHEAT.search(x[1]) or x[2]]
         nm = names.get(name) or NAMES.get(font(name)) or font(name)
         nm = font(nm)
         if len(nm) > NAME_MAX:
@@ -202,6 +215,8 @@ def main():
     out = ["// %s -- made by tools/mkdips.py from MAME %s's %s (%s); don't edit." %
            (os.path.basename(a.out) if a.out else var + ".h", mame_version(a), a.set, desc),
            "// Its ports: " + ", ".join("%d %s" % (i, t) for i, t in enumerate(tags)) + ".",
+           *(["// The file: %s.dip (%s is a clone of %s, in its zip)." % (fileset, a.set, fileset)] if fileset != a.set else []),
+           *(["// Cheats left out: " + "; ".join(cheats) + "."] if cheats else []),
            "// Command: tools/mkdips.py " + " ".join(sh(x) for x in sys.argv[1:]),
            "#pragma once", '#include "dips/dips.h"', "",
            "static const dips_switch_t %s_sw[] = {" % var]
@@ -209,7 +224,7 @@ def main():
     out += ["};", "", "static const dips_option_t %s_opt[] = {" % var]
     out += ["    " + o + "," for o in opts]
     out += ["};", "", "static const dips_game_t %s = {" % var,
-            "    %s, %s, %d, %d, %s," % (c_str(title), c_str(a.set), len(tags), len(sws), "DIPS_LIVE" if a.live else "0"),
+            "    %s, %s, %d, %d, %s," % (c_str(title), c_str(fileset), len(tags), len(sws), "DIPS_LIVE" if a.live else "0"),
             "    {%s}," % ", ".join("%#04x" % d for d in defaults),
             "    {%s}," % ", ".join("%#04x" % m for m in shownm),
             "    %s_sw, %s_opt," % (var, var), "};", ""]
