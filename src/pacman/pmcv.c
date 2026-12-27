@@ -1014,10 +1014,11 @@ PMCV_HOT static void pcm_list(pmcv_t *e, list_t *l) {
 
 size_t pmcv_tv_frame(pmcv_t *e, uint8_t *out) {
     list_t l = {out, 0, C_START, true};
-    if (e->pcm && e->regs_done) pcm_list(e, &l);
+    const bool pcm = e->pcm && e->regs_done;
+    if (pcm) pcm_list(e, &l);
     else plain_list(e, &l);
     l.t += C_END;
-    l.b[l.n++] = 0;
+    l.b[l.n++] = pcm ? 3 : 0;               // 3: the next list at once, on a PAL console too, whose frame is longer than the list
     e->tone_n = 0;
     e->stats.tv_frames++;
     if (l.t > e->stats.t_max) e->stats.t_max = l.t;

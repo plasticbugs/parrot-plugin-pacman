@@ -33,12 +33,11 @@
 # The lives are counted in the snaps (test/lives.py). Every picture is in
 # $TMPDIR/parrotcart-test/<test>/*.png.
 #
-# Known, and the same with 0.1.12's lists: a game list is 60,036 T by
-# gbkernel.asm's header (PMCV_LIST_T), and by MAME's costs, where a PSG
-# byte takes a cycle less, some come out a few T short of a frame. The
-# model says so once and fails the run for it, and MAME waits for the next
-# frame after most of them. This script says so and goes on; anything else
-# the model fails fails the run.
+# A game list is 60,036 T by gbkernel.asm's header (PMCV_LIST_T), and by
+# MAME's costs, where a PSG byte takes a cycle less, some come out a few T
+# short of a frame. Up to 0.1.15 the console in MAME then waited for the
+# next frame. From 0.1.16 the lists end with 3, the next at once, and none
+# waits, on a PAL console (PC_TV=pal) either.
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 top=$(cd "$here/.." && pwd)
